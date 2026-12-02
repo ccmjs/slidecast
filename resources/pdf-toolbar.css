@@ -1,0 +1,55 @@
+/* Loaded inside the embedded PDF Viewer so the rules also reach its shadow tree. */
+.root .toolbar.slidecast-pdf-toolbar {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow-x: auto;
+
+  > *, .slidecast-pdf-tools > * { flex: none; }
+  .slidecast-pdf-tools:not([popover]) { display: contents; }
+
+  &[data-compact] {
+    gap: 4px;
+    padding: 6px;
+
+    &::before { display: none; }
+    .zoom-value { min-width: 3em; font-size: .9em; }
+    button { padding-inline: 6px; }
+  }
+
+  &:is([data-compact="tools"], [data-compact="short"], [data-compact="minimal"]) {
+    button[data-icon] { min-width: 36px; min-height: 36px; padding: 0 4px; }
+    button[data-icon]::before { content: attr(data-icon); font: 19px/1 system-ui, sans-serif; }
+    .slidecast-caption { display: none; }
+  }
+
+  &[data-compact="minimal"] {
+    gap: 2px;
+    padding: 5px 3px;
+    button, button[data-icon] { min-width: 28px; min-height: 32px; padding: 0 4px; }
+    .slidecast-more { font-size: 18px; }
+  }
+
+  .slidecast-pdf-tools:popover-open {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px;
+    max-width: calc(100% - 12px);
+    border: 1px solid var(--pdf-line);
+    border-radius: 8px;
+    color: var(--pdf-ink);
+    background: var(--pdf-surface);
+    box-shadow: 0 3px 12px #16354426;
+
+    /* Use the native popover position on browsers without anchor positioning. */
+    @supports (position-area: bottom) {
+      inset: auto;
+      position-area: bottom span-left;
+      justify-self: end;
+      margin: 4px 0;
+      position-try-fallbacks: flip-block, flip-inline;
+    }
+  }
+}

@@ -2,53 +2,43 @@
  * PDF slidecasts with optional audio, descriptions and interleaved ccmjs apps.
  *
  * Reading guide:
- * - config defines input; start() clones it into a serializable state snapshot.
- * - run() gates slidecast actions; show() coordinates the viewer and slide content.
- * - withIdleViewer() bridges the PDF viewer's independent interaction lock.
- * - release()/destroy() own child instances, audio and pending autoplay timers.
+ * - `config` defines input; `start()` clones it into a serializable state snapshot.
+ * - `run()` gates slidecast actions; `show()` coordinates the viewer and slide content.
+ * - `withIdleViewer()` bridges the PDF viewer's independent interaction lock.
+ * - `release()`/`destroy()` own child instances, audio and pending autoplay timers.
  *
  * One PDF viewer is reused throughout a session. Embedded apps are started lazily
- * and cached by sequence index. Neither child instances nor DOM nodes enter state.
+ * and cached by sequence index. Neither child instances nor DOM nodes enter `state`.
  * PDF page numbers start at 1; sequence indices start at 0 and include app steps.
  *
  * @author André Kless <andre.kless@web.de>
  * @copyright 2026 André Kless
  * @license MIT
- * @version 1.3.0
+ * @version 1.3.1
  */
 
 export const component = {
   name: "slidecast",
-  ccm: "././libs/framework/ccm-28.0.0.min.js",
+  ccm: "././libs/framework/ccm-29.1.0.min.js",
   config: {
-    /** Component factory, not a started instance; start() supplies its host and config.
-     * The pinned viewer loads its own library/style resources from versioned CDN URLs.
+    /** Component factory, not a started instance; `start()` supplies its `host` and `config`.
+     * The pinned viewer loads its own library resources and stylesheets from versioned CDN URLs.
      */
-    pdf_viewer: ["ccm.component", "././libs/pdf_viewer/ccm.pdf_viewer-1.1.0.min.mjs"],
-    /** ././ paths are local before the publishing pipeline rewrites them. */
+    pdf_viewer: ["ccm.component", "././libs/pdf_viewer/ccm.pdf_viewer-2.0.0.min.mjs"],
+    /** `././` paths are local before the publishing pipeline rewrites them. */
     css: ["ccm.load", "././resources/styles.css"],
-    /** Input PDF; only needed for automatic sequences or entries containing page. */
-    pdf: "https://cdn.jsdelivr.net/gh/ccmjs/pdf_viewer@v1.1.0/resources/demo.pdf",
-    /** PDF-viewer options. start() always owns pdf, parent, navigation and onLink. */
+    /** Input PDF; only needed for automatic sequences or entries containing `page`. */
+    pdf: "https://cdn.jsdelivr.net/gh/ccmjs/pdf_viewer@v2.0.0/resources/demo.pdf",
+    /** PDF-viewer options. `start()` always owns `pdf`, `parent`, `navigation` and `onLink`. */
     viewer: {
       navigation: false, links: true, download: true,
       /** Overview of PDF pages in the sequence; image and app steps have no PDF preview. */
       thumbnails: true, thumbnailsOpen: false,
-      labels: {
-        viewer: "PDF Viewer", previous: "Previous", next: "Next", page: "Page", of: "of",
-        zoomOut: "Zoom out", zoomIn: "Zoom in", fit: "Fit to width", download: "Download",
-        loading: "Loading PDF …", rendering: "Loading page …", missing: "No PDF URL provided.",
-        error: "The PDF could not be loaded or displayed.",
-        password: "Please enter the password for this PDF.",
-        passwordIncorrect: "Incorrect password. Please try again.",
-        passwordLabel: "Password", unlock: "Open PDF", cancel: "Cancel",
-        passwordCancelled: "Opening the PDF was cancelled.",
-        invalidPage: "Please enter a valid page number.", link: "Link in PDF",
-        thumbnails: "Slide overview", thumbnailError: "Preview unavailable",
-      },
+      /** Defer toolbar CSS until the PDF viewer can load it in its own shadow root. */
+      ignore: { pdfToolbarCSS: ["ccm.load", "././resources/pdf-toolbar.css"] },
     },
-    /** ccm skips dependency resolution inside ignore, preserving lazy app definitions.
-     * An empty slides array generates one entry per PDF page. A nonempty array is
+    /** ccmjs skips dependency resolution inside `ignore`, preserving lazy app definitions.
+     * An empty `ignore.slides` array generates one entry per PDF page. A nonempty array is
      * the complete sequence, not a set of overrides for automatically generated pages.
      */
     ignore: { slides: [] },
@@ -58,38 +48,30 @@ export const component = {
     autoplay: false,
     /** Pause after audio ends, in milliseconds (0–2147483647); no timer on silent slides. */
     autoplayDelay: 1000,
-    labels: {
-      navigation: 'Slidecast navigation', previous: 'Previous', next: 'Next',
-      step: 'Step', of: 'of', slide: 'Slide', audio: 'Slide audio',
-      invalidStep: 'Please enter a valid step number.',
-      autoplay: 'Autoplay', autoplayDescription: 'Play audio and advance automatically',
-      audioShortcuts: 'Keyboard: + / − speed; , / . back / forward 10 seconds.',
-      comments: 'Slide comments', commentsPlaceholder: 'Commenting will be added later.',
-      missingLinkTarget: 'The linked PDF page is not part of this slidecast.',
-      error: 'The slidecast could not be displayed: ', pdfNotOpened: 'The PDF was not opened.',
-    },
-    /** Functions (or ccm.load-resolved functions) invoked in order with { app, type }.
-     * Lifecycle events: init, ready, before-start, render, start, change, error, destroy.
+    /** English by default. Select `#labels.de` for German or override individual labels. */
+    labels: ["ccm.load", "././resources/content.mjs#labels.en"],
+    /** Functions (or `ccm.load`-resolved functions) invoked in order with `{ app, type }`.
+     * Lifecycle events: `init`, `ready`, `before-start`, `render`, `start`, `change`, `error`, `destroy`.
      */
     extensions: [],
   },
   Instance: function () {
-    /** PDF-viewer child instance, reused across PDF slides and released on restart or destroy. */
+    /** PDF-viewer child instance, reused across PDF slides and released by `start()` or `destroy()`. */
     let viewer;
 
-    /** Last accepted viewer.run() promise; awaited before submitting another viewer action. */
+    /** Last accepted `viewer.run()` promise; awaited before submitting another viewer action. */
     let viewerAction;
 
-    /** Original child goToPage(), used only by show(); thumbnail requests go through Slidecast. */
+    /** Original child `goToPage()`, used only by `show()`. Thumbnail requests go through Slidecast. */
     let renderPage;
 
-    /** Persistent DOM references created by build(); cleared after successful destruction. */
+    /** Persistent DOM references created by `build()` and cleared after successful destruction. */
     let ui;
 
-    /** Current slidecast action promise; destroy() waits for it before final cleanup. */
+    /** Current slidecast action promise; `destroy()` waits for it before final cleanup. */
     let active;
 
-    /** Prevent new actions while destroy() waits for pending work and releases resources. */
+    /** Prevent new actions while `destroy()` waits for pending work and releases resources. */
     let closing = false;
 
     /** Single delayed autoplay transition, cancelled on replay, seek or teardown. */
@@ -109,7 +91,7 @@ export const component = {
     /** Sequence index -> started child instance. Repeated app entries stay independent. */
     const apps = new Map();
 
-    /** @type {SlidecastState|null} Null before initialization and after successful destruction. */
+    /** @type {SlidecastState|null} `null` before initialization and after successful destruction. */
     this.state = null;
 
     /** Slidecast interaction lock; PDF zoom/rendering has a separate child lock. */
@@ -118,19 +100,23 @@ export const component = {
     /** Last action failure, cleared when the next action is accepted. */
     this.error = null;
 
-    /** Forward the ccm initialization lifecycle to extensions. */
-    this.init = async () => this.emit("init");
+    /** Fill in omitted `labels` before extensions inspect the instance. */
+    this.init = async () => {
+      const english = await this.ccm.load(component.config.labels[1]);
+      this.labels = { ...english, ...this.labels };
+      await this.emit("init");
+    };
 
-    /** Forward the ccm ready lifecycle to extensions. */
+    /** Forward the ccmjs `ready` lifecycle to extensions. */
     this.ready = async () => this.emit("ready");
 
     /**
-     * Restart from config, disposing the previous session first. PDF-only input expands
+     * Restart from `config`, disposing the previous session first. PDF-only input expands
      * to all pages; image/app-only sequences do not instantiate a PDF viewer.
-     * On success: before-start -> render -> start. Config is cloned into state, so
-     * editing a getValue() snapshot does not change the running sequence.
-     * A PDF password prompt keeps this pending; cancellation resolves with null state.
-     * @returns {Promise<void>} Resolves after render/start extensions; rejects on failure.
+     * On success: `before-start` -> `render` -> `start`. The slide entries are cloned into `state`, so
+     * editing a `getValue()` snapshot does not change the running sequence.
+     * A PDF password prompt keeps this pending; cancellation resolves with `null` state.
+     * @returns {Promise<void>} Resolves after `render` and `start` extensions; rejects on failure.
      */
     this.start = () => run(async () => {
       await this.emit("before-start");
@@ -142,13 +128,12 @@ export const component = {
       const input = structuredClone(this.ignore?.slides || []);
       if (!Array.isArray(input)) throw new TypeError("ignore.slides must be an array.");
       if (input.length === 0 || input.some(slide => slide?.page !== undefined)) {
-        // A partial viewer config must retain Slidecast's English labels and defaults.
-        const options = { ...component.config.viewer, ...this.viewer,
-          labels: { ...component.config.viewer.labels, ...this.viewer?.labels } };
-        // Viewer 1.1.0 builds previews only with navigation enabled. Once built,
+        const options = { ...component.config.viewer, ...this.viewer };
+        // Viewer 2.0.0 builds previews only with navigation enabled. Once built,
         // connectViewer() keeps the overview and transfers navigation to Slidecast.
         viewer = await this.pdf_viewer.instance({ ...options, pdf: this.pdf,
-          navigation: options.thumbnails !== false, parent: this, onLink: navigateToPage }, ui.pdf);
+          navigation: options.thumbnails !== false, parent: this, onLink: navigateToPage,
+          slidecastToolbarCSS: this.ignore?.pdfToolbarCSS ?? options.ignore.pdfToolbarCSS }, ui.pdf);
         // Adapt the pinned viewer's public run() method without editing the dependency.
         // Install before start(), so initial rendering and deferred resizes are tracked too.
         // Keep its return value/locking semantics; an ignored call resolves immediately
@@ -160,10 +145,22 @@ export const component = {
             const busy = viewer.gui.busy;
             const pending = run(action);
             if (!busy) viewerAction = pending;
+            // Without a viewer shadow root its toolbar lock also touches our controls.
+            if (ui?.paging && !viewer.root) {
+              controls();
+              return pending.finally(controls);
+            }
             return pending;
           };
         }
-        await viewer.start();
+        // The toolbar exists before PDF loading (including a password prompt) finishes.
+        // Mount our controls as soon as the viewer builds it, before the next paint.
+        const toolbarObserver = new MutationObserver(() => {
+          if (mountViewerToolbar()) toolbarObserver.disconnect();
+        });
+        if (viewer.element) toolbarObserver.observe(viewer.element, { childList: true });
+        try { await viewer.start(); }
+        finally { toolbarObserver.disconnect(); }
         if (!viewer.state) { ui.status.textContent = this.labels.pdfNotOpened; return; }
         connectViewer();
       }
@@ -179,9 +176,9 @@ export const component = {
     });
 
     /**
-     * Await extensions in config order; the first rejection stops further callbacks.
-     * Events emitted by run() are inside its lock. Navigation from such a callback
-     * is ignored, and awaiting destroy() there would wait on the callback itself.
+     * Await extensions in `config.extensions` order; the first rejection stops further callbacks.
+     * Events emitted by `run()` are inside its lock. Navigation from such a callback
+     * is ignored, and awaiting `destroy()` there would wait on the callback itself.
      * @param {string} type Lifecycle or action event name.
      * @returns {Promise<void>}
      */
@@ -192,7 +189,7 @@ export const component = {
 
     /**
      * Navigate within the mixed sequence. Bounds/type errors reject; the current step
-     * and calls without state are no-ops. Successful changes emit render, then change.
+     * and calls without `state` are no-ops. Successful changes emit `render`, then `change`.
      * If rendering fails, try to restore the previous step and preserve the original
      * error even if that restoration fails too. Audio restarts from the beginning.
      * @param {number} index Zero-based integer; app steps count as entries.
@@ -210,7 +207,7 @@ export const component = {
 
     /**
      * Return a deep snapshot without DOM nodes, running apps or their internal state.
-     * Restore via pdf/ignore.slides, await start(), then goTo(snapshot.index).
+     * Restore via `pdf` and `ignore.slides`, then call `await start()` and `await goTo(snapshot.index)`.
      * @returns {SlidecastState|null}
      */
     this.getValue = () => structuredClone(this.state);
@@ -219,7 +216,7 @@ export const component = {
      * Stop autoplay immediately, block new actions and release the current session.
      * Destroy the known PDF viewer first to settle any pending password prompt, then
      * wait for the slidecast action. A viewer created during that wait is handled by
-     * release(). Successful cleanup empties state/DOM and emits destroy; restart is allowed.
+     * `release()`. Successful cleanup clears `state` and the DOM and emits `destroy`; restart is allowed.
      * Do not await this from an extension running inside an active slidecast action.
      * @returns {Promise<void>} Rejects if child cleanup or the destroy extension fails.
      */
@@ -289,13 +286,14 @@ export const component = {
     };
 
     /**
-     * Dispose owned children on restart/teardown. allSettled ensures every child is
-     * visited even if one destroy() rejects. Hosts and ccm parent references are
-     * removed in finally; the first cleanup failure is rethrown after all attempts.
-     * UI/state reset and lifecycle events belong to the caller.
+     * Dispose owned children on restart/teardown. `Promise.allSettled()` ensures every child is
+     * visited even if one `destroy()` rejects. Hosts and ccmjs parent references are
+     * removed in `finally`; the first cleanup failure is rethrown after all attempts.
+     * UI and `state` reset and lifecycle events belong to the caller.
      */
     const release = async () => {
       pause();
+      ui?.resize.disconnect();
       const children = [...apps.values()];
       apps.clear();
       if (viewer) children.push(viewer);
@@ -335,7 +333,7 @@ export const component = {
       muted = audio.muted;
     };
 
-    /** Rebuild the persistent shell; show() replaces only the active step's content. */
+    /** Rebuild the persistent shell; `show()` replaces only the active step's content. */
     const build = () => {
       const root = node("section", "slidecast");
       root.setAttribute("aria-label", "Slidecast");
@@ -346,13 +344,15 @@ export const component = {
       const button = (label, delta) => {
         const el = node("button", "", label);
         el.type = "button";
+        toolbarIcon(el, delta < 0 ? "‹" : "›");
         el.addEventListener("click", () => this.goTo(this.state.index + delta).catch(() => {}));
         return el;
       };
       const previous = button(this.labels.previous, -1), next = button(this.labels.next, 1);
       const form = node("form", "slidecast-step-form");
       form.noValidate = true;
-      const label = node("label", "", this.labels.step + " ");
+      const label = node("label");
+      label.append(node("span", "", this.labels.step + " "));
       const input = node("input");
       input.type = "number";
       input.min = input.step = "1";
@@ -378,7 +378,9 @@ export const component = {
       const autoplayLabel = node("label", "slidecast-autoplay");
       const autoplay = node("input");
       autoplay.type = "checkbox";
-      autoplay.title = this.labels.autoplayDescription;
+      autoplayLabel.title = this.labels.autoplayDescription;
+      autoplayLabel.dataset.icon = "▶";
+      autoplay.setAttribute("aria-label", this.labels.autoplay);
       autoplay.setAttribute("aria-keyshortcuts", "a");
       autoplay.addEventListener("change", () => {
         if (closing || ui?.autoplay !== autoplay) return;
@@ -392,15 +394,28 @@ export const component = {
       status.setAttribute("role", "status");
       const pdf = node("div", "slidecast-pdf"), image = node("img", "slidecast-image");
       const embedded = node("div", "slidecast-app"), details = node("div", "slidecast-details");
+      const notes = node("div"), audio = buildAudio();
+      const audioHelp = node("div", "slidecast-audio-help", this.labels.audioShortcuts);
+      details.append(notes);
       root.addEventListener("keydown", keydown);
-      root.append(nav, playback, status, pdf, image, embedded, details);
+      const toolbar = node("div", "slidecast-toolbar");
+      toolbar.append(nav, playback);
+      root.append(toolbar, status, pdf, image, embedded, details);
       this.element.replaceChildren(root);
-      ui = { root, previous, next, input, progress, autoplay, status, pdf, image, embedded, details };
+      // Observe width only. Changes to the PDF or the expanded tools can change height.
+      let lastWidth;
+      const resize = new ResizeObserver(([entry]) => {
+        if (lastWidth === entry.contentRect.width) return;
+        lastWidth = entry.contentRect.width;
+        fitToolbar();
+      });
+      resize.observe(root);
+      ui = { resize, root, toolbar, nav, playback, previous, next, input, progress, autoplay, status, pdf, image, embedded, details, notes, audio, audioHelp };
       image.hidden = embedded.hidden = true;
       controls();
     };
 
-    /** Build a DOM node using plain text; only description() handles HTML input. */
+    /** Build a DOM node using plain text; only `description()` handles HTML input. */
     const node = (tag, className, text) => {
       const el = document.createElement(tag);
       if (className) el.className = className;
@@ -408,10 +423,47 @@ export const component = {
       return el;
     };
 
+    /** Preserve a button's localized name when its caption gives way to an icon. */
+    const toolbarIcon = (button, icon) => {
+      const caption = button.textContent;
+      button.title = caption;
+      button.setAttribute("aria-label", caption);
+      button.dataset.icon = icon;
+      button.replaceChildren(node("span", "slidecast-caption", caption));
+    };
+
+    /** Measure the visible toolbar with the actual labels and enabled PDF tools. */
+    const fitToolbar = () => {
+      if (!ui) return;
+      const pdf = ui.toolbar.hidden;
+      const bar = pdf ? ui.paging.parentNode : ui.toolbar;
+      if (!bar.clientWidth) return;
+      if (ui.more) {
+        if (ui.overview.parentNode === ui.tools) ui.paging.before(ui.overview);
+        ui.more.hidden = true;
+        ui.tools.removeAttribute("popover");
+      }
+      ui.root.removeAttribute("data-compact");
+      bar.removeAttribute("data-compact");
+      if (bar.scrollWidth <= bar.clientWidth) return;
+      // Prefer captions, then navigation arrows, then icons for the PDF tools.
+      // Measure each layout in both style scopes before giving up more text.
+      const layouts = pdf ? ["tight", "arrows", "tools", "short", "minimal"] : ["tight", "arrows", "short", "minimal"];
+      for (const layout of layouts) {
+        ui.root.dataset.compact = bar.dataset.compact = layout;
+        if (bar.scrollWidth <= bar.clientWidth) return;
+      }
+      if (pdf) {
+        ui.tools.popover = "auto";
+        ui.more.hidden = false;
+        if (bar.scrollWidth > bar.clientWidth) ui.tools.prepend(ui.overview);
+      }
+    };
+
     /**
      * Apply the same autoplay behavior for the checkbox and its keyboard shortcut.
      * This stays outside the navigation lock so opt-out takes effect during loading;
-     * an accepted render rechecks the current choice before starting audio.
+     * `show()` rechecks the current choice before starting audio.
      * @param {boolean} enabled Listener's current autoplay choice.
      */
     const setAutoplay = enabled => {
@@ -426,8 +478,8 @@ export const component = {
      * Route shortcuts within this instance, including the viewer's shadow DOM.
      * Inputs and embedded apps own their keys. Native media keeps its arrow keys;
      * only the slide-owned audio also accepts our speed/seek shortcuts.
-     * Shift is allowed for + because some keyboard layouts require it.
-     * @param {KeyboardEvent} event Bubbling keydown event from the current shell.
+     * `Shift` is allowed for `+` because some keyboard layouts require it.
+     * @param {KeyboardEvent} event Bubbling `keydown` event from the current shell.
      */
     const keydown = event => {
       const navigation = ["ArrowLeft", "ArrowRight"].includes(event.key);
@@ -456,9 +508,9 @@ export const component = {
     /**
      * Adjust speed by 0.25 (bounded to 0.25–4×), or seek by ten seconds.
      * Seeking waits for finite metadata, clamps to the recording and preserves
-     * paused/playing state. Cancel autoplay immediately, before the seeking event.
+     * paused/playing state. Cancel autoplay immediately, before the `seeking` event.
      * @param {HTMLAudioElement} audio Current slide-owned player.
-     * @param {string} key One of +, -, comma or period.
+     * @param {string} key One of `+`, `-`, `,` or `.`.
      */
     const audioShortcut = (audio, key) => {
       if (key === "+" || key === "-") {
@@ -473,7 +525,7 @@ export const component = {
     /**
      * Map a PDF link or thumbnail to the mixed sequence before changing the viewer.
      * Prefer the current occurrence of a duplicated page, otherwise the first one.
-     * Requests during a Slidecast action are ignored; show() waits for PDF actions.
+     * Requests during a Slidecast action are ignored; `show()` waits for PDF actions.
      * @param {{page: number}} target One-based PDF page, independent of step numbering.
      */
     const navigateToPage = async ({ page }) => {
@@ -486,21 +538,73 @@ export const component = {
     };
 
     /**
-     * Adapter for the pinned PDF Viewer 1.1.0, whose overview requires navigation
-     * during start() and whose preview buttons call its public goToPage() method.
-     * Retain that renderer for show(), then route child requests to navigateToPage()
+     * Adapter for the pinned PDF Viewer 2.0.0, whose overview requires `navigation`
+     * during `start()` and whose preview buttons call its public `goToPage()` method.
+     * Retain that renderer for `show()`, then route child requests to `navigateToPage()`
      * to avoid recursive rendering and keep audio, prose and comments synchronized.
-     * After thumbnail creation, navigation=false disables the child's arrow handler.
-     * Its already-built page form and adjacent previous/next buttons must be hidden
-     * explicitly; this small DOM adapter is tied to the pinned viewer version.
+     * After thumbnail creation, `navigation = false` disables the child's arrow handler.
+     * The shared toolbar handles navigation across the full sequence.
      */
     const connectViewer = () => {
       const child = viewer;
       renderPage = child.goToPage.bind(child);
       child.goToPage = page => viewer === child ? navigateToPage({ page: Number(page) }) : Promise.resolve();
       child.navigation = false;
-      const form = child.element?.querySelector(".page-form");
-      if (form) for (const control of [form.previousElementSibling, form, form.nextElementSibling]) control.hidden = true;
+    };
+
+    /** Install sequence navigation in place of the pinned viewer's PDF-only page controls. */
+    const mountViewerToolbar = () => {
+      const paging = viewer?.element?.querySelector(".toolbar > .page-controls");
+      if (!paging) return false;
+      paging.hidden = true;
+      ui.paging = paging;
+      const bar = paging.parentNode;
+      bar.classList.add("slidecast-pdf-toolbar");
+      const overview = ui.overview = bar.querySelector("[aria-expanded]");
+      const zoom = bar.querySelector(".zoom-controls");
+      const fit = zoom.nextElementSibling;
+      const download = bar.querySelector(".download");
+      toolbarIcon(overview, "▦");
+      toolbarIcon(fit, "↔");
+      if (download) toolbarIcon(download, "⤓");
+      for (const button of zoom.querySelectorAll("button")) button.title = button.getAttribute("aria-label");
+
+      // Keep the original PDF controls and listeners when the group becomes a popover.
+      const tools = ui.tools = node("div", "slidecast-pdf-tools");
+      const more = ui.more = node("button", "slidecast-more", "⋯");
+      more.type = "button";
+      more.title = this.labels.moreTools;
+      more.setAttribute("aria-label", this.labels.moreTools);
+      more.popoverTargetElement = tools;
+      more.hidden = true;
+      bar.append(more, tools);
+      tools.append(zoom, fit);
+      if (download) tools.append(download);
+      if (viewer.root) {
+        // Slotted controls keep the Slidecast stylesheet and stay outside the viewer's busy lock.
+        for (const [control, name] of [[ui.nav, "navigation"], [ui.playback, "autoplay"]]) {
+          const slot = node("slot");
+          control.slot = slot.name = name;
+          if (control === ui.nav) paging.after(slot);
+          else paging.parentNode.append(slot);
+        }
+      }
+      placeToolbar(true);
+      return true;
+    };
+
+    /** Move the same controls between the PDF toolbar and the toolbar for image and app steps. */
+    const placeToolbar = pdf => {
+      const useViewer = pdf && !!ui.paging;
+      if (ui.toolbar.hidden === useViewer) return;
+      if (!useViewer) ui.toolbar.append(ui.nav, ui.playback);
+      else if (viewer.root) viewer.host.append(ui.nav, ui.playback);
+      else {
+        ui.paging.after(ui.nav);
+        ui.paging.parentNode.append(ui.playback);
+      }
+      ui.toolbar.hidden = useViewer;
+      fitToolbar();
     };
 
     /**
@@ -534,15 +638,16 @@ export const component = {
 
     /**
      * Render one validated entry under the caller's action lock. Reuse the PDF viewer
-     * or a cached app, rebuild audio/prose/comments, then commit index and emit render.
+     * or a cached app, switch audio and rebuild prose/comments, then commit `state.index` and emit `render`.
      * PDF rendering and child-app start are awaited; image/audio downloads are not.
-     * A failure can leave partial DOM changes; goTo() attempts to restore the old step.
+     * A failure can leave partial DOM changes; `goTo()` attempts to restore the old step.
      * @param {number} index Valid zero-based position in state.slides.
      */
     const show = async index => {
       const slide = this.state.slides[index];
       pause();
       // Restore the viewer's measurable layout before fitting a PDF page after an app/image.
+      placeToolbar(slide.page !== undefined);
       ui.pdf.hidden = slide.page === undefined;
       if (slide.page !== undefined) {
         await withIdleViewer(() => renderPage(slide.page));
@@ -558,8 +663,10 @@ export const component = {
           const host = node("div");
           ui.embedded.replaceChildren(host);
           // Resolve a clone so ccm can inject parent/config without mutating the snapshot.
-          const [op, component, config = {}] = structuredClone(slide.app);
-          app = await this.ccm.helper.solveDependency([op, component, config, host], this);
+          const [, component, config = {}] = structuredClone(slide.app);
+          // Start through the registered factory so each app uses its own ccmjs version.
+          const factory = await this.ccm.helper.solveDependency(["ccm.component", component, config], this);
+          app = await factory.start({}, host);
           apps.set(index, app);
         }
       }
@@ -569,36 +676,48 @@ export const component = {
       ui.embedded.hidden = !app;
       // Move the host, not its ShadowRoot; detached cached apps retain their inputs.
       ui.embedded.replaceChildren(...(app ? [app.host] : []));
-      ui.details.replaceChildren();
+      ui.notes.replaceChildren();
       if (slide.audio) {
-        const audio = buildAudio(slide.audio);
-        if (!slide.app) prepareAutoplay(audio, index);
+        // Keep the player mounted between tracks: Safari grants playback per media element.
+        if (!ui.audio.parentNode) ui.details.prepend(ui.audio, ui.audioHelp);
+        ui.audio.defaultPlaybackRate = playbackRate;
+        ui.audio.volume = volume;
+        ui.audio.muted = muted;
+        ui.audio.src = mediaURL(slide.audio);
+        ui.audio.playbackRate = playbackRate;
+      } else if (ui.audio.parentNode) {
+        ui.audio.remove();
+        ui.audioHelp.remove();
+        ui.audio.removeAttribute("src");
+        ui.audio.load();
       }
       if (slide.description) {
         const prose = node("div", "slidecast-description");
         prose.append(description(slide.description));
-        ui.details.append(prose);
+        ui.notes.append(prose);
       }
       if (this.comments && !slide.app) {
         const comment = node("section", "slidecast-comments", this.labels.commentsPlaceholder);
         comment.dataset.slide = String(slide.page || index + 1);
         comment.setAttribute("aria-label", this.labels.comments);
-        ui.details.append(comment);
+        ui.notes.append(comment);
       }
       this.state.index = index;
       ui.input.value = index + 1;
       ui.progress.textContent = `${this.labels.of} ${this.state.slides.length}` + (slide.page ? ` · ${this.labels.slide} ${slide.page}` : "");
+      ui.input.title = `${this.labels.step} ${index + 1} ${ui.progress.textContent}`;
+      fitToolbar();
       await this.emit("render");
       playAudio();
     };
 
     /**
-     * Bridge the PDF viewer's independent lock: busy goToPage()/setZoom() calls are
+     * Bridge the PDF viewer's independent lock: busy `goToPage()`/`setZoom()` calls are
      * ignored by the viewer, so awaiting their return alone would not ensure a render.
      * Wait for the tracked action, then invoke immediately without yielding between
      * checking idle and calling the method. Loop because a deferred resize can start
      * another viewer action while we wait. A prior failure must not block recovery.
-     * During destruction skip new work; show() checks closing after each await.
+     * During destruction skip new work; `show()` checks `closing` after each `await`.
      */
     const withIdleViewer = async action => {
       while (viewer?.gui?.busy && viewerAction) await viewerAction.catch(() => {});
@@ -606,49 +725,40 @@ export const component = {
     };
 
     /**
-     * Create the current player and its shortcut hint. Set both rate properties:
-     * loading a new media resource can reset playbackRate to defaultPlaybackRate.
-     * Restore volume and mute before playback can begin. Native-control changes
-     * are remembered too; detached players cannot overwrite current preferences.
-     * @param {string} url Validated slide audio URL.
-     * @returns {HTMLAudioElement} Player already attached to the details area.
+     * Create one native player per session. `show()` sets its source and restores the
+     * playback rate when loading a track. Silent steps leave the player detached.
+     * @returns {HTMLAudioElement} Player shared by this session's audio steps.
      */
-    const buildAudio = url => {
+    const buildAudio = () => {
       const audio = node("audio");
       audio.controls = true;
       audio.preload = "metadata";
-      audio.src = mediaURL(url);
-      audio.defaultPlaybackRate = audio.playbackRate = playbackRate;
-      audio.volume = volume;
-      audio.muted = muted;
       audio.setAttribute("aria-label", this.labels.audio);
       audio.setAttribute("aria-keyshortcuts", "Plus - , .");
-      const help = node("div", "slidecast-audio-help", this.labels.audioShortcuts);
       audio.addEventListener("ratechange", () => rememberAudio(audio));
       audio.addEventListener("volumechange", () => rememberAudio(audio));
-      ui.details.append(audio, help);
+      prepareAutoplay(audio);
       return audio;
     };
 
     /**
-     * Bind end-of-audio navigation to this exact render's audio element and index.
-     * Checking both rejects stale events after returning to the same sequence entry.
-     * Replay/seeking cancels the delay; a pending callback rechecks autoplay and ended.
-     * Playback is started separately; this helper merely schedules the next step.
-     * @param {HTMLAudioElement} audio Current slide's audio element.
-     * @param {number} index Zero-based sequence position.
+     * Bind listeners once. Only an `ended` event from a track on the current non-app step can
+     * advance; recheck after the delay in case of replay, seeking or navigation.
+     * @param {HTMLAudioElement} audio Session player.
      */
-    const prepareAutoplay = (audio, index) => {
-      const isCurrent = () => !closing && this.autoplay && this.state?.index === index &&
-        ui?.details.querySelector("audio") === audio;
-      audio.addEventListener("play", cancelAdvance);
-      audio.addEventListener("seeking", cancelAdvance);
+    const prepareAutoplay = audio => {
+      const isCurrent = () => ui?.audio === audio && audio.hasAttribute("src");
+      const cancel = () => { if (isCurrent()) cancelAdvance(); };
+      audio.addEventListener("play", cancel);
+      audio.addEventListener("seeking", cancel);
       audio.addEventListener("ended", () => {
+        if (!isCurrent() || !this.state || closing || !this.autoplay || !audio.ended) return;
+        const { index, slides } = this.state;
+        if (slides[index].app || index >= slides.length - 1) return;
         cancelAdvance();
-        if (!isCurrent() || index >= this.state.slides.length - 1) return;
         const advance = () => {
           advanceTimer = undefined;
-          if (!isCurrent() || !audio.ended) return;
+          if (!isCurrent() || closing || !this.autoplay || this.state?.index !== index || !audio.ended) return;
           // An extension may still be finishing the render action for a very short audio.
           if (this.gui.busy) { advanceTimer = setTimeout(advance, 100); return; }
           this.goTo(index + 1).catch(() => {});
@@ -660,7 +770,7 @@ export const component = {
     /**
      * Start/resume the current slide's audio after rendering or enabling autoplay.
      * App steps own their playback. Browser autoplay restrictions leave the native
-     * controls usable, and disabling autoplay can pause a pending play() request.
+     * controls usable, and disabling autoplay can pause a pending `play()` request.
      */
     const playAudio = () => {
       if (!this.autoplay || closing || !this.state || this.state.slides[this.state.index].app) return;
@@ -671,7 +781,7 @@ export const component = {
     /**
      * Parse descriptions in an inert template and return the cleaned fragment.
      * Unsupported elements are removed with their contents, not unwrapped. Attributes
-     * are stripped before restoring safe anchor hrefs; relative links use document.baseURI.
+     * are stripped before restoring safe anchor `href` values; relative links use `document.baseURI`.
      * Malformed link URLs reject the action rather than inserting unvalidated content.
      * @param {string} html Author-provided description.
      * @returns {DocumentFragment}
@@ -700,21 +810,21 @@ export const component = {
 };
 
 /**
- * JSON-compatible input entry. Supply exactly one of page, image or app.
- * Audio/description are optional; app steps never advance automatically.
+ * JSON-compatible input entry. Supply exactly one of `page`, `image` or `app`.
+ * `audio` and `description` are optional; app steps never advance automatically.
  * @typedef {Object} Slide
  * @property {number} [page] One-based page in the configured PDF.
  * @property {string} [image] Image URL instead of a PDF page.
- * @property {Array} [app] Unresolved ["ccm.start", componentURL, config?] dependency.
+ * @property {Array} [app] Unresolved `["ccm.start", componentURL, config]` dependency with optional `config`.
  * @property {string} [audio] Audio URL; rendered with native controls.
  * @property {string} [description] HTML prose filtered through an allowlist.
  * @property {string} [title] Alternative text for image slides.
  */
 
 /**
- * Snapshot of the current sequence, independent of config and child-app state.
+ * Snapshot of the current sequence, independent of `config` and child-app state.
  * @typedef {Object} SlidecastState
  * @property {string} pdf Configured PDF URL (also retained for image-only sequences).
- * @property {number} index Zero-based current position in slides.
+ * @property {number} index Zero-based current position in `slides`.
  * @property {Slide[]} slides Ordered PDF, image and app entries.
  */

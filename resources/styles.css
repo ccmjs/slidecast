@@ -1,28 +1,144 @@
 :host { display: block; min-width: 0; }
+
 .slidecast {
-  color: #172b43; font: 16px/1.6 system-ui, sans-serif;
-  .slidecast-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 12px 0; }
-  .slidecast-nav button, .slidecast-nav input { box-sizing: border-box; max-width: 100%; font: inherit; color: inherit; background: white; border: 1px solid #bdcadb; border-radius: 8px; padding: 8px 12px; }
-  .slidecast-nav button { cursor: pointer; }
-  .slidecast-nav :disabled { opacity: .45; cursor: default; }
-  .slidecast-nav :focus-visible { outline: 3px solid #2463ce; outline-offset: 2px; }
-  .slidecast-step-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-width: 0; margin: 0; text-align: center; }
+  --sc-ink: #163544;
+  --sc-muted: #485f69;
+  --sc-accent: #006b9b;
+  --sc-line: #cadadd;
+  --sc-tint: #e5f3f8;
+  --sc-background: #f3f8fa;
+  --sc-surface: #fff;
+
+  container: slidecast / inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: clamp(8px, 2%, 20px);
+  border: 1px solid var(--sc-line);
+  border-radius: 16px;
+  background: var(--sc-background);
+  color: var(--sc-ink);
+  font: 15px/1.55 system-ui, sans-serif;
+  text-align: start;
+
+  [hidden] { display: none !important; }
+  &:focus-visible, :is(.slidecast-nav, .slidecast-autoplay) :focus-visible {
+    outline: 3px solid var(--sc-accent);
+    outline-offset: 2px;
+  }
+
+  .slidecast-toolbar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    background: var(--sc-surface);
+    border: 1px solid var(--sc-line);
+    border-radius: 12px;
+  }
+
+  /* Only image steps need our mark. PDFs and embedded apps supply their own toolbar. */
+  &:has(> .slidecast-image:not([hidden])) > .slidecast-toolbar::before {
+    content: "";
+    width: 28px;
+    height: 28px;
+    flex: none;
+    background: url("./favicon.svg") center / contain no-repeat;
+  }
+
+  .slidecast-nav, .slidecast-step-form, .slidecast-autoplay {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .slidecast-nav, .slidecast-step-form, .slidecast-playback { flex: none; white-space: nowrap; }
+  .slidecast-pdf .slidecast-nav { gap: 6px; padding-inline: 8px; border-inline: 1px solid var(--sc-line); }
+  .slidecast-step-form { gap: 6px; margin: 0; font-size: .9em; }
   .slidecast-step-form label { max-width: 100%; }
   .slidecast-step-form input { width: 4.5em; }
-  .slidecast-nav output { text-align: center; }
-  .slidecast-playback { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-  .slidecast-autoplay { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-  .slidecast-autoplay input { width: 1.1em; height: 1.1em; margin: 0; accent-color: #2463ce; }
-  .slidecast-autoplay input:focus-visible { outline: 3px solid #2463ce; outline-offset: 2px; }
-  .slidecast-autoplay kbd { border: 1px solid #bdcadb; border-radius: 4px; padding: 0 5px; font: .8em/1.5 system-ui, sans-serif; }
-  .slidecast-image { display: block; max-width: 100%; margin: auto; }
-  .slidecast-details { overflow-wrap: anywhere; }
-  .slidecast-details audio { width: 100%; margin-top: 20px; }
-  .slidecast-audio-help { padding: 4px 0; font-size: .875em; }
-  .slidecast-description { padding: 4px 16px; }
-  .slidecast-comments { margin-top: 20px; padding: 16px; border: 1px dashed #bdcadb; border-radius: 8px; }
-  .slidecast-status:empty { display: none; }
-  [hidden] { display: none !important; }
-}
+  .slidecast-step-form output { color: var(--sc-muted); font-variant-numeric: tabular-nums; }
+  .slidecast-nav :is(button, input) {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--sc-line);
+    border-radius: 6px;
+    color: inherit;
+    background: var(--sc-surface);
+    font: inherit;
+  }
+  .slidecast-nav button { cursor: pointer; font-weight: 600; }
+  .slidecast-nav button:hover:not(:disabled) {
+    border-color: var(--sc-accent);
+    background: var(--sc-tint);
+  }
+  .slidecast-nav :disabled { opacity: .45; cursor: default; }
+  .slidecast-playback { margin-inline-start: auto; }
+  .slidecast-autoplay { min-height: 36px; cursor: pointer; }
+  .slidecast-autoplay input[type="checkbox"] { box-sizing: border-box; padding: 0; width: 1.1em; height: 1.1em; margin: 0; accent-color: var(--sc-accent); }
+  .slidecast-autoplay kbd {
+    padding: 0 5px;
+    border: 1px solid var(--sc-line);
+    border-radius: 4px;
+    color: var(--sc-muted);
+    font: .8em/1.5 system-ui, sans-serif;
+  }
 
-.slidecast:focus-visible { outline: 3px solid #2463ce; outline-offset: 3px; }
+  .slidecast-image { display: block; max-width: 100%; height: auto; margin: auto; border-radius: 8px; }
+  .slidecast-details {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .slidecast-details:has(audio, .slidecast-description, .slidecast-comments) {
+    margin-top: 12px;
+    padding: clamp(10px, 2%, 18px);
+    border: 1px solid var(--sc-line);
+    border-radius: 12px;
+    background: var(--sc-surface);
+  }
+  .slidecast-details audio { display: block; width: 100%; min-width: 0; }
+  .slidecast-audio-help, .slidecast-comments { color: var(--sc-muted); font-size: .9em; }
+  .slidecast-description { padding-block: 6px; }
+  .slidecast-description > :first-child { margin-top: 0; }
+  .slidecast-description > :last-child { margin-bottom: 0; }
+  .slidecast-description a { color: var(--sc-accent); }
+  .slidecast-comments { padding: 10px 12px; border-inline-start: 3px solid var(--sc-line); background: var(--sc-background); }
+  .slidecast-status { margin: 8px 0; }
+  .slidecast-status:empty { display: none; }
+
+  &[data-compact] {
+    .slidecast-toolbar { justify-content: flex-start; gap: 4px; padding: 5px; }
+    .slidecast-toolbar::before { display: none; }
+    .slidecast-nav { gap: 3px; padding-inline: 0; border: 0; }
+    .slidecast-nav button { padding-inline: 6px; }
+    .slidecast-step-form { gap: 3px; }
+    .slidecast-autoplay kbd { display: none; }
+  }
+
+  &:is([data-compact="arrows"], [data-compact="tools"], [data-compact="short"], [data-compact="minimal"]) {
+    .slidecast-nav button { width: 36px; padding: 0; min-height: 36px; }
+    .slidecast-nav .slidecast-caption { display: none; }
+    .slidecast-nav button::before { content: attr(data-icon); font: 24px/1 system-ui, sans-serif; }
+  }
+
+  &:is([data-compact="short"], [data-compact="minimal"]) {
+    .slidecast-step-form input { width: 3em; padding: 5px 2px; text-align: center; appearance: textfield; }
+    .slidecast-step-form input::-webkit-inner-spin-button { appearance: none; }
+    .slidecast-step-form label span { display: none; }
+    /* Keep the live step count available to assistive technology. */
+    .slidecast-step-form output { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+
+  &[data-compact="minimal"] {
+    .slidecast-nav button { width: 28px; min-height: 32px; }
+    .slidecast-autoplay span { display: none; }
+    .slidecast-autoplay { gap: 2px; padding: 0 2px; }
+    .slidecast-autoplay::after { content: attr(data-icon); font-size: 13px; }
+  }
+}

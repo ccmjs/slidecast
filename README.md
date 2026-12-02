@@ -4,7 +4,7 @@ A ccmjs component for PDF slides with optional audio, HTML descriptions and apps
 
 ## Quick start
 
-The `libs` directory contains ccmjs `28.0.0` and the PDF Viewer component `1.1.0`. The viewer loads PDF.js `6.3.289` and its other resources through its release's absolute CDN URLs. The demo PDF and the demo's Hello app (`1.0.3`) are also loaded through jsDelivr. These resources require an internet connection.
+The `libs` directory contains ccmjs `29.1.0` (both `ccm-29.1.0.min.js` and the readable `ccm-29.1.0.js`) and the PDF Viewer component `2.0.0`. The viewer loads PDF.js `6.3.289` and its other resources through its release's absolute CDN URLs. The demo PDF and the demo's Hello app (`1.0.3`) are also loaded through jsDelivr. These resources require an internet connection.
 
 Serve the Slidecast directory over HTTP:
 
@@ -14,12 +14,12 @@ python3 -m http.server 8767 --bind 127.0.0.1 --directory /path/to/slidecast
 
 Open [the local demo](http://127.0.0.1:8767/). It contains three PDF pages, an audio introduction and a Hello app between the first two pages.
 
-Component-owned resource paths begin with `././`. During local development they are relative to the embedding page; the versioning process replaces them with absolute URLs. The PDF Viewer copy retains its CDN paths pinned to version `1.1.0` for `libs` and `resources`. Update its component file, license and version references together.
+Component-owned resource paths begin with `././`. During local development they are relative to the embedding page; the versioning process replaces them with absolute URLs. The PDF Viewer copy retains its CDN paths pinned to version `2.0.0` for `libs` and `resources`. Update its component file, license and version references together.
 
 To display your own PDF from a page served at the repository root:
 
 ```html
-<script src="./libs/framework/ccm-28.0.0.min.js"></script>
+<script src="./libs/framework/ccm-29.1.0.min.js"></script>
 <div id="slidecast"></div>
 <script type="module">
   const app = await ccm.start('./ccm.slidecast.mjs', {
@@ -32,16 +32,18 @@ This generates `state.slides = [{ page: 1 }, { page: 2 }, …]`. No JPEG files a
 
 ## 📦 Usage with CDN (versioned)
 
+This example loads Slidecast `v1.3.1` and its bundled ccmjs `29.1.0` from jsDelivr.
+
 ```html
 <script
-    src="https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.0.0/libs/framework/ccm-28.0.0.min.js"
-    integrity="sha384-HDMeDDgKlR2OFJ3ECMwmA6wknqpfpeCiSZYlUhQaFg9FKrvHJp8MMSwrxibvWJ2G"
+    src="https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.1/libs/framework/ccm-29.1.0.min.js"
+    integrity="sha384-+Ra3mH+gwP++yhMqYTOSnzIpDlhdMQINbkbEI8POBy4y7CYFng/c+KxtSJXiLsJA"
     crossorigin="anonymous"
 ></script>
 <div id="slidecast"></div>
 <script type="module">
   const app = await ccm.start(
-      "https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.0/ccm.slidecast-1.3.0.min.mjs#sha384-Yf3pYGBl58kHejT6f9PtR7Zk2l2fIab9LyCn32KcQ+Rj7dXKRx/LGcUBzX0EgDBy",
+      "https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.1/ccm.slidecast-1.3.1.min.mjs#sha384-s2lK5Zv8ToBHfhhrXC2/nzBawiMx0EoAmkcHLoo6GOSCzU77elGwptpoaUzCsjpw",
       {},
       document.querySelector("#slidecast")
   );
@@ -51,8 +53,6 @@ This generates `state.slides = [{ page: 1 }, { page: 2 }, …]`. No JPEG files a
 Place this example inside the document body. It uses the default configuration: the demo PDF, English labels, no autoplay and no comment placeholders. Set `pdf` in the configuration to display your own document. No local copy of the component or its libraries is needed.
 
 The framework script uses the browser's `integrity` attribute; ccmjs verifies the component using the `#sha384-…` URL fragment. These hashes cover the framework and component files, respectively, not every resource loaded by the component. The component hash covers the exact published main file, including its source map comment. Update the URL and hash together when changing versions.
-
-The component in the CDN example is pinned to `v1.2.0`. The repository prepares `v1.3.0`, which uses PDF Viewer `1.1.0` and adds its thumbnail overview to Slidecast. Use the local module from Quick start until that release is published; then update the component URL and integrity hash together.
 
 ## Custom sequences
 
@@ -87,7 +87,7 @@ Audio uses native browser controls and pauses when the step changes. By default,
 
 ## Autoplay
 
-The **Autoplay** checkbox above the content lets learners enable or disable automatic playback at any time, including while a slide is loading. Press **A** with focus inside the Slidecast to toggle the same setting; the shortcut is shown beside the checkbox. `config.autoplay` supplies the initial choice: disabled by default and enabled in the repository's demo configuration. The switch updates the instance's `autoplay` value, retaining the choice across slide changes and restarts of that instance. A new instance or page reload uses the configuration again.
+The **Autoplay** checkbox in the navigation toolbar lets learners enable or disable automatic playback at any time, including while a slide is loading. Press **A** with focus inside the Slidecast to toggle the same setting; the shortcut is shown beside the checkbox. `config.autoplay` supplies the initial choice: disabled by default and enabled in the repository's demo configuration. The switch updates the instance's `autoplay` value, retaining the choice across slide changes and restarts of that instance. A new instance or page reload uses the configuration again.
 
 Enabling autoplay starts or resumes the current slide's audio. With autoplay enabled, audio starts when entering a slide; after it ends, the next step opens after `autoplayDelay` milliseconds (default: `1000`, or one second). Disabling autoplay immediately pauses the current slide's audio and cancels pending automatic navigation. The native play button remains available for manual playback.
 
@@ -96,6 +96,8 @@ Enabling autoplay starts or resumes the current slide's audio. With autoplay ena
 ```
 
 Browsers may block the initial automatic playback. In that case, start playback through the audio player; automatic advancement still works after it ends. Slides without audio and app steps are not automatically left or skipped. Playback stops advancing at the last step. Manual navigation, restart, destruction, replaying or seeking cancels a pending transition. With autoplay disabled, the current slide remains visible after its audio ends.
+
+Slidecast loads English interface text from `resources/content.mjs#labels.en`. To use German, set `labels: ["ccm.load", "./resources/content.mjs#labels.de"]` when serving the repository locally. You can also override individual strings, for example `labels: { next: "Continue" }`. The PDF Viewer accepts its own translations through `viewer.labels`.
 
 ## Navigation and audio shortcuts
 
@@ -120,9 +122,9 @@ Choose **Slide overview** in the PDF toolbar to show or hide thumbnail previews.
 
 Selecting a preview navigates through Slidecast so the PDF page, step number, audio, description and comment placeholder stay synchronized. Playback speed, volume, mute and autoplay choices are retained. The current PDF page is highlighted after navigation by thumbnails, links, arrow keys or the step field.
 
-The overview contains only PDF pages present in the configured sequence and retains their original PDF page numbers. Repeated pages share a preview: selection stays on the current occurrence, or opens the first occurrence if another page is active. Image and app steps have no PDF previews; the viewer and its overview are hidden while those steps are active. Use the main navigation to move between all steps.
+The overview contains only PDF pages present in the configured sequence and retains their original PDF page numbers. Repeated pages share a preview: selection stays on the current occurrence, or opens the first occurrence if another page is active. Image and app steps have no PDF previews; the viewer and its overview are hidden while those steps are active. Use Previous, Next or the step field to move between all steps.
 
-PDF Viewer `1.1.0` renders visible previews lazily and adapts the overview to narrow containers. Its original, versioned distribution is bundled unchanged; Slidecast adapts its navigation methods and page-control visibility at runtime. When updating this dependency, check this integration against the new viewer's navigation and DOM structure.
+PDF Viewer `2.0.0` renders visible previews lazily and adapts the overview to narrow containers. Its original, versioned distribution is bundled unchanged; Slidecast places its step navigation and Autoplay switch in the PDF toolbar. Image and app steps show only the Slidecast controls. As space decreases, the toolbar first tightens its spacing while keeping the button labels. It then uses arrows for Previous and Next, followed by icons for PDF tools. The Autoplay label stays visible even when the step field has to show just the current number. In very narrow embeds, **More PDF tools** contains zoom, fit and download (when enabled). When updating this dependency, check this integration against the new viewer's navigation and DOM structure.
 
 ## State and API
 

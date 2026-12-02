@@ -1,6 +1,8 @@
-# Slidecast
+# ccmjs Slidecast
 
 A ccmjs component for PDF slides with optional audio, HTML descriptions and apps between slides. The default interface is English.
+
+See the [changelog](CHANGELOG.md) for release notes and migration instructions.
 
 ## Quick start
 
@@ -30,20 +32,22 @@ To display your own PDF from a page served at the repository root:
 
 This generates `state.slides = [{ page: 1 }, { page: 2 }, …]`. No JPEG files are generated: a single PDF Viewer renders the requested page and provides zoom, text selection and a password prompt when needed.
 
-## 📦 Usage with CDN (versioned)
+<a id="cdn"></a>
 
-This example loads Slidecast `v1.3.1` and its bundled ccmjs `29.1.0` from jsDelivr.
+## 📦 Usage with CDN (v1.3.2)
+
+This example loads Slidecast `v1.3.2` and its bundled ccmjs `29.1.0` from jsDelivr. The release also includes the [readable component module](https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.2/ccm.slidecast-1.3.2.mjs).
 
 ```html
 <script
-    src="https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.1/libs/framework/ccm-29.1.0.min.js"
+    src="https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.2/libs/framework/ccm-29.1.0.min.js"
     integrity="sha384-+Ra3mH+gwP++yhMqYTOSnzIpDlhdMQINbkbEI8POBy4y7CYFng/c+KxtSJXiLsJA"
     crossorigin="anonymous"
 ></script>
 <div id="slidecast"></div>
 <script type="module">
   const app = await ccm.start(
-      "https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.1/ccm.slidecast-1.3.1.min.mjs#sha384-s2lK5Zv8ToBHfhhrXC2/nzBawiMx0EoAmkcHLoo6GOSCzU77elGwptpoaUzCsjpw",
+      "https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.2/ccm.slidecast-1.3.2.min.mjs#sha384-ssPnqOjTu668qGf9p65P3/k7T/bpfe74yeSc8znGC2uON5Ea906unOiJEzrtFw0i",
       {},
       document.querySelector("#slidecast")
   );
@@ -54,7 +58,22 @@ Place this example inside the document body. It uses the default configuration: 
 
 The framework script uses the browser's `integrity` attribute; ccmjs verifies the component using the `#sha384-…` URL fragment. These hashes cover the framework and component files, respectively, not every resource loaded by the component. The component hash covers the exact published main file, including its source map comment. Update the URL and hash together when changing versions.
 
-## Custom sequences
+## Configuration
+
+| Option | Purpose |
+| --- | --- |
+| `pdf` | PDF URL for automatically generated slides or entries with a `page` number. |
+| `ignore.slides` | Ordered sequence of PDF pages, images and embedded apps. Defaults to all PDF pages. |
+| `viewer` | Options for the embedded PDF Viewer, including thumbnails, download and PDF links. |
+| `autoplay`, `autoplayDelay` | Initial playback preference and delay before advancing after narration ends. Defaults to `false` and `1000` milliseconds. |
+| `comments` | Show a comment placeholder below PDF and image slides. Defaults to `false`. |
+| `labels` | Slidecast interface strings. Omitted labels inherit the English defaults. |
+| `css`, `viewer.ignore.pdfToolbarCSS` | Stylesheets for Slidecast and the toolbar inside the PDF viewer, respectively. |
+| `pdf_viewer`, `extensions` | PDF viewer component factory and Slidecast lifecycle callbacks. |
+
+Slidecast loads English interface text from `resources/content.mjs#labels.en`. To use German, set `labels: ["ccm.load", "./resources/content.mjs#labels.de"]` when serving the repository locally. You can also override individual strings, for example `labels: { next: "Continue" }`. The PDF Viewer accepts its own translations through `viewer.labels`.
+
+### Custom sequences
 
 ```js
 const app = await ccm.start('./ccm.slidecast.mjs', {
@@ -97,11 +116,11 @@ Enabling autoplay starts or resumes the current slide's audio. With autoplay ena
 
 Browsers may block the initial automatic playback. In that case, start playback through the audio player; automatic advancement still works after it ends. Slides without audio and app steps are not automatically left or skipped. Playback stops advancing at the last step. Manual navigation, restart, destruction, replaying or seeking cancels a pending transition. With autoplay disabled, the current slide remains visible after its audio ends.
 
-Slidecast loads English interface text from `resources/content.mjs#labels.en`. To use German, set `labels: ["ccm.load", "./resources/content.mjs#labels.de"]` when serving the repository locally. You can also override individual strings, for example `labels: { next: "Continue" }`. The PDF Viewer accepts its own translations through `viewer.labels`.
-
 ## Navigation and audio shortcuts
 
 Enter a number in the **Step** field and press **Enter** to jump directly to that position. Steps start at `1` and include embedded apps and image slides. For PDF slides, the original PDF page number is also shown next to the total step count. Invalid, empty or fractional numbers leave the current step unchanged and display a message.
+
+On a phone, open the audio player’s **…** menu and choose **Playback speed** if your browser offers it. Slidecast keeps the selected speed for the next narrated slide.
 
 With focus inside the Slidecast (click its content or use Tab), these shortcuts are available:
 
@@ -151,3 +170,14 @@ Restore a snapshot using `pdf: saved.pdf`, `ignore: { slides: saved.slides }`, t
 Slidecast navigation controls the complete sequence. The PDF Viewer builds its overview during startup; Slidecast then disables its page buttons, page input and arrow-key navigation through an adapter for the pinned viewer version. Internal PDF links and thumbnail selections are routed through Slidecast navigation so audio, descriptions and comment placeholders follow the target slide. These selections jump directly to a PDF page and may skip app steps. If a page occurs multiple times, the current occurrence is preferred; otherwise, the first matching entry is used. If the target page is absent, a message is displayed and the current step remains unchanged. External links open a new tab. Set `viewer: { links: false }` to disable all PDF links. Zoom and optional download remain available. Slide changes wait for ongoing PDF Viewer actions so the displayed page and accompanying content stay synchronized.
 
 Apps with background activity should implement a `destroy()` method. Leaving an app step detaches its interface but retains its instance until the Slidecast is restarted or destroyed.
+
+## Repository guide
+
+- [ccm.slidecast.mjs](ccm.slidecast.mjs) contains the component, its configuration and the slide and state type definitions.
+- [index.html](index.html) starts the English [demo configuration](resources/configs.mjs) with its [sample narration](resources/welcome.mp3).
+- [content.mjs](resources/content.mjs), [styles.css](resources/styles.css) and [pdf-toolbar.css](resources/pdf-toolbar.css) provide the interface labels, Slidecast layout and PDF toolbar styles.
+- [libs](libs/) contains the pinned ccmjs framework and PDF Viewer distributions.
+
+## License
+
+Slidecast is licensed under the [MIT License](LICENSE). The bundled [ccmjs framework](libs/framework/LICENSE) and [PDF Viewer](libs/pdf_viewer/LICENSE) include their own license files.

@@ -118,7 +118,8 @@
     .slidecast-nav { gap: 3px; padding-inline: 0; border: 0; }
     .slidecast-nav button { padding-inline: 6px; }
     .slidecast-step-form { gap: 3px; }
-    .slidecast-autoplay kbd { display: none; }
+    .slidecast-autoplay { gap: 4px; }
+    .slidecast-autoplay kbd { padding-inline: 3px; }
   }
 
   &:is([data-compact="arrows"], [data-compact="tools"], [data-compact="short"], [data-compact="minimal"]) {
@@ -138,7 +139,16 @@
   &[data-compact="minimal"] {
     .slidecast-nav button { width: 28px; min-height: 32px; }
     .slidecast-autoplay span { display: none; }
-    .slidecast-autoplay { gap: 2px; padding: 0 2px; }
-    .slidecast-autoplay::after { content: attr(data-icon); font-size: 13px; }
+    .slidecast-autoplay {
+      display: grid;
+      grid-template-areas: "toggle icon" "toggle shortcut";
+      place-items: center;
+      align-content: center;
+      gap: 1px 2px;
+      padding: 0 2px;
+    }
+    .slidecast-autoplay input { grid-area: toggle; }
+    .slidecast-autoplay::after { grid-area: icon; content: attr(data-icon); font-size: 13px; line-height: 1; }
+    .slidecast-autoplay kbd { grid-area: shortcut; padding-inline: 2px; line-height: 1; }
   }
 }

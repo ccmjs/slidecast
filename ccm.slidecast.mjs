@@ -14,7 +14,7 @@
  * @author André Kless <andre.kless@web.de>
  * @copyright 2026 André Kless
  * @license MIT
- * @version 1.3.1
+ * @version 1.3.2
  */
 
 export const component = {

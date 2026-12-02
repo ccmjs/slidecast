@@ -19,14 +19,14 @@
 
 export const component = {
   name: "slidecast",
-  ccm: "././libs/framework/ccm-29.1.0.min.js",
+  ccm: "https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.2/libs/framework/ccm-29.1.0.min.js",
   config: {
     /** Component factory, not a started instance; `start()` supplies its `host` and `config`.
      * The pinned viewer loads its own library resources and stylesheets from versioned CDN URLs.
      */
-    pdf_viewer: ["ccm.component", "././libs/pdf_viewer/ccm.pdf_viewer-2.0.0.min.mjs"],
-    /** `././` paths are local before the publishing pipeline rewrites them. */
-    css: ["ccm.load", "././resources/styles.css"],
+    pdf_viewer: ["ccm.component", "https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.2/libs/pdf_viewer/ccm.pdf_viewer-2.0.0.min.mjs"],
+    /** `https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.2/` paths are local before the publishing pipeline rewrites them. */
+    css: ["ccm.load", "https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.2/resources/styles.css"],
     /** Input PDF; only needed for automatic sequences or entries containing `page`. */
     pdf: "https://cdn.jsdelivr.net/gh/ccmjs/pdf_viewer@v2.0.0/resources/demo.pdf",
     /** PDF-viewer options. `start()` always owns `pdf`, `parent`, `navigation` and `onLink`. */
@@ -35,7 +35,7 @@ export const component = {
       /** Overview of PDF pages in the sequence; image and app steps have no PDF preview. */
       thumbnails: true, thumbnailsOpen: false,
       /** Defer toolbar CSS until the PDF viewer can load it in its own shadow root. */
-      ignore: { pdfToolbarCSS: ["ccm.load", "././resources/pdf-toolbar.css"] },
+      ignore: { pdfToolbarCSS: ["ccm.load", "https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.2/resources/pdf-toolbar.css"] },
     },
     /** ccmjs skips dependency resolution inside `ignore`, preserving lazy app definitions.
      * An empty `ignore.slides` array generates one entry per PDF page. A nonempty array is
@@ -49,7 +49,7 @@ export const component = {
     /** Pause after audio ends, in milliseconds (0–2147483647); no timer on silent slides. */
     autoplayDelay: 1000,
     /** English by default. Select `#labels.de` for German or override individual labels. */
-    labels: ["ccm.load", "././resources/content.mjs#labels.en"],
+    labels: ["ccm.load", "https://cdn.jsdelivr.net/gh/ccmjs/slidecast@v1.3.2/resources/content.mjs#labels.en"],
     /** Functions (or `ccm.load`-resolved functions) invoked in order with `{ app, type }`.
      * Lifecycle events: `init`, `ready`, `before-start`, `render`, `start`, `change`, `error`, `destroy`.
      */
